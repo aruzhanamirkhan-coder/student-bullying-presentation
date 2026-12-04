@@ -1,0 +1,28 @@
+{
+  "rules": {
+    "sessions": {
+      "$sid": {
+        ".read": true,
+        "owner": {
+          ".write": "auth != null && !data.exists() && newData.val() === auth.uid"
+        },
+        "activePoll": {
+          ".write": "auth != null && root.child('sessions').child($sid).child('owner').val() === auth.uid",
+          ".validate": "newData.val() === 'p1' || newData.val() === 'p2'"
+        },
+        "votes": {
+          ".write": "auth != null && root.child('sessions').child($sid).child('owner').val() === auth.uid && !newData.exists()",
+          "$poll": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('sessions').child($sid).child('activePoll').val() === $poll",
+              ".validate": "newData.isString() && (($poll === 'p1' && (newData.val() === 'none' || newData.val() === 'acted' || newData.val() === 'silent' || newData.val() === 'unaware')) || ($poll === 'p2' && (newData.val() === 'yes' || newData.val() === 'roughly' || newData.val() === 'no')))"
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}
