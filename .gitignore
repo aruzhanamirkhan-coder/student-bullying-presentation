@@ -1,0 +1,12 @@
+# macOS
+.DS_Store
+# Editors
+.vscode/
+.idea/
+# Dependencies and local tooling
+node_modules/
+.firebase/
+*.log
+# Local secrets (never commit)
+.env
+.env.*
