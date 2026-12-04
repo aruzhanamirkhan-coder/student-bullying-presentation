@@ -196,6 +196,7 @@ function goTo(i, { instant = false } = {}) {
   const pos = positions[index];
   history.replaceState(null, '', `#${pos.si + 1}.${pos.pi}`);
   world.show(pos.slide.scene, pos.pi);
+  if (!session && pos.step.poll) world.showArena(null); // no empty vote pads without live polls
   qrTitle.classList.toggle('hidden', !(pos.slide.layout === 'title' && session));
   speakerEl.textContent = pos.slide.speaker ? `${pos.slide.speaker}-баяндамашы` : '';
   progressEl.style.width = `${((index + 1) / positions.length) * 100}%`;
@@ -274,9 +275,11 @@ requestAnimationFrame(frame);
 
 // Connect polls in the background so the slideshow never waits on the network.
 statusEl.textContent = '';
+// Only a laptop opened with ?present=1 may claim and steer the polls.
+const presenter = new URLSearchParams(location.search).get('present') === '1';
 // ?clean=1 hides the status pill (used for the PDF backup).
 if (new URLSearchParams(location.search).get('clean') === '1') statusEl.style.visibility = 'hidden';
-connectPollSession({ sessionId: params.sessionId, demo: params.demo, claimOwner: true }).then((s) => {
+connectPollSession({ sessionId: params.sessionId, demo: params.demo, claimOwner: presenter }).then((s) => {
   session = s;
   if (!s) {
     statusEl.className = 'warn';
@@ -284,6 +287,9 @@ connectPollSession({ sessionId: params.sessionId, demo: params.demo, claimOwner:
   } else if (s.mode === 'memory') {
     statusEl.className = 'warn';
     statusEl.textContent = 'ДЕМО-РЕЖИМ · V — тест дауыс';
+  } else if (!presenter) {
+    statusEl.className = '';
+    statusEl.textContent = 'қарау режимі';
   } else if (!s.isOwner) {
     statusEl.className = 'warn';
     statusEl.textContent = `⚠ «${params.sessionId}» басқа құрылғыда — ?s= өзгертіңіз`;
