@@ -4,6 +4,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { Character } from './character.js';
 import { POLLS } from '../shared/polls.js';
+import { buildCampus, waveFlags } from './scenery.js';
 
 export const TEAL = '#2ec4b6';
 export const GOLD = '#fec50c';
@@ -37,24 +38,6 @@ function phoneTexture(lines) {
     g.fillStyle = '#ffffff';
     g.fillText(text, x + 18, y + 35);
     y += 72;
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function windowsTexture() {
-  const c = document.createElement('canvas');
-  c.width = 128; c.height = 256;
-  const g = c.getContext('2d');
-  g.fillStyle = '#18213f';
-  g.fillRect(0, 0, 128, 256);
-  for (let y = 12; y < 250; y += 20) {
-    for (let x = 10; x < 120; x += 18) {
-      const lit = Math.random() < 0.45;
-      g.fillStyle = lit ? (Math.random() < 0.2 ? '#fec50c' : '#ffe9a8') : '#0f1630';
-      g.fillRect(x, y, 10, 12);
-    }
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -132,35 +115,10 @@ export class World {
   }
 
   #campus() {
-    const campus = new THREE.Group();
-    const win = windowsTexture();
-    const mat = new THREE.MeshStandardMaterial({ map: win, emissive: '#ffffff', emissiveMap: win, emissiveIntensity: 0.55, roughness: 0.8 });
-    const plain = new THREE.MeshStandardMaterial({ color: '#1a2448', roughness: 0.85 });
-    const add = (w, h, d, x, z) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [plain, plain, plain, plain, mat, plain]);
-      m.position.set(x, h / 2, z);
-      m.castShadow = m.receiveShadow = true;
-      campus.add(m);
-    };
-    add(4.2, 12, 3, 0, 0); // main tower
-    add(9, 4.5, 3, -6.6, 1);
-    add(9, 4.5, 3, 6.6, 1);
-    add(5, 7, 3, -14, -3);
-    add(5, 6, 3, 14, -3);
-    const spire = new THREE.Mesh(new THREE.ConeGeometry(0.9, 2.4, 4), new THREE.MeshStandardMaterial({ color: GOLD, emissive: GOLD, emissiveIntensity: 0.25, metalness: 0.4, roughness: 0.4 }));
-    spire.position.set(0, 13.2, 0);
-    spire.rotation.y = Math.PI / 4;
-    campus.add(spire);
-    const treeMat = new THREE.MeshStandardMaterial({ color: '#1f5c58', roughness: 0.9 });
-    for (let i = 0; i < 18; i++) {
-      const tree = new THREE.Mesh(new THREE.ConeGeometry(0.7, 2.2, 7), treeMat);
-      const side = i % 2 ? 1 : -1;
-      tree.position.set(side * (3 + (i * 1.7) % 14), 1.1, 5 + (i % 3) * 1.6);
-      tree.castShadow = true;
-      campus.add(tree);
-    }
-    campus.position.set(0, 0, -22);
-    this.scene.add(campus);
+    const { group, flags } = buildCampus();
+    group.position.set(0, 0, -25);
+    this.scene.add(group);
+    this.flags = flags;
   }
 
   #props() {
@@ -579,6 +537,7 @@ export class World {
     this.dust.rotation.y = time * 0.01;
     for (const c of this.everyone) c.update(dt, time);
     for (const c of this.topStudents) c.update(dt, time);
+    waveFlags(this.flags, time);
     for (const figs of Object.values(this.voteFigures)) for (const c of figs.values()) c.update(dt, time);
 
     if (render) this.renderer.render(this.scene, this.camera);

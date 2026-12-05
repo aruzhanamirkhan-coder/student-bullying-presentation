@@ -33,7 +33,7 @@ function voteUrl() {
 
 function drawQR(canvas, text) {
   if (typeof window.qrcode !== 'function') return;
-  const qr = window.qrcode(0, 'M');
+  const qr = window.qrcode(0, 'L');
   qr.addData(text);
   qr.make();
   const n = qr.getModuleCount();
@@ -198,6 +198,7 @@ function goTo(i, { instant = false } = {}) {
   world.show(pos.slide.scene, pos.pi);
   if (!session && pos.step.poll) world.showArena(null); // no empty vote pads without live polls
   qrTitle.classList.toggle('hidden', !(pos.slide.layout === 'title' && session));
+  if (pos.slide.qrNote) qrTitle.querySelector('p').textContent = pos.slide.qrNote;
   speakerEl.textContent = pos.slide.speaker ? `${pos.slide.speaker}-баяндамашы` : '';
   progressEl.style.width = `${((index + 1) / positions.length) * 100}%`;
 
