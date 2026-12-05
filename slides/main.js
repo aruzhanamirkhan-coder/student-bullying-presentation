@@ -119,7 +119,7 @@ function renderPanel(pos) {
   panel.innerHTML = html;
   panel.querySelectorAll('canvas[data-qr]').forEach((c) => drawQR(c, voteUrl()));
   setTimeout(() => panel.querySelectorAll('.chart .fill').forEach((f, i) => setTimeout(() => { f.style.width = `${f.dataset.w}%`; }, i * 350)), 400);
-  shade.classList.toggle('light', slide.layout === 'finale');
+  shade.classList.toggle('top', slide.layout === 'finale');
   shade.classList.toggle('dark', slide.layout === 'sources');
   updatePollPanel();
 }

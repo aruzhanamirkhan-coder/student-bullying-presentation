@@ -5,6 +5,7 @@ import * as THREE from '../vendor/three.module.js';
 import { Character } from './character.js';
 import { POLLS } from '../shared/polls.js';
 import { buildCampus, waveFlags } from './scenery.js';
+import { buildLevels, updateLevels, levelTopY } from './levels.js';
 
 export const TEAL = '#2ec4b6';
 export const GOLD = '#fec50c';
@@ -157,74 +158,24 @@ export class World {
   }
 
   #pyramid() {
-    const group = new THREE.Group();
+    const { group, tiers } = buildLevels();
     group.position.copy(PYRAMID);
-    const tiers = [
-      { r: 6.6, label: 'Мемлекет' },
-      { r: 4.7, label: 'Университет' },
-      { r: 2.8, label: 'Студенттер' },
-    ];
-    this.tiers = tiers.map((t, i) => {
-      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(t.r, t.r + 0.15, 0.9, 64), new THREE.MeshStandardMaterial({ color: '#19224a', roughness: 0.8 }));
-      mesh.position.y = 0.45 + i * 0.9;
-      mesh.castShadow = mesh.receiveShadow = true;
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(t.r + 0.08, 0.05, 8, 128), new THREE.MeshBasicMaterial({ color: TEAL, transparent: true, opacity: 0.25 }));
-      ring.rotation.x = Math.PI / 2;
-      ring.position.y = 0.9 + i * 0.9;
-      group.add(mesh, ring);
-      return { mesh, ring, glow: 0.25 };
-    });
-
-    // State: a domed parliament-like building on the bottom tier.
-    const stone = new THREE.MeshStandardMaterial({ color: '#c9d3ee', roughness: 0.6 });
-    const gold = new THREE.MeshStandardMaterial({ color: GOLD, metalness: 0.6, roughness: 0.3, emissive: GOLD, emissiveIntensity: 0.15 });
-    const state = new THREE.Group();
-    const base = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.7, 0.9), stone);
-    base.position.y = 0.35;
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.45, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), gold);
-    dome.position.y = 0.7;
-    state.add(base, dome);
-    for (let i = 0; i < 5; i++) {
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.6, 10), stone);
-      col.position.set(-0.6 + i * 0.3, 0.3, 0.52);
-      state.add(col);
-    }
-    state.position.set(-1.6, 0.9, 5.4);
-    state.traverse((m) => { m.castShadow = true; });
-    group.add(state);
-
-    // University: a small tower block on the middle tier.
-    const uni = new THREE.Group();
-    const block = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 0.8), stone);
-    block.position.y = 0.45;
-    const tower = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.5, 0.45), stone);
-    tower.position.y = 0.75;
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.5, 4), gold);
-    tip.position.y = 1.75;
-    tip.rotation.y = Math.PI / 4;
-    uni.add(block, tower, tip);
-    uni.position.set(1.4, 1.8, 3.6);
-    uni.traverse((m) => { m.castShadow = true; });
-    group.add(uni);
-
     this.scene.add(group);
     this.pyramidGroup = group;
+    this.tiers = tiers;
 
-    // Students on the top tier.
-    this.topStudents = [-0.8, 0, 0.8].map((x, i) => {
-      const c = new Character({ color: [TEAL, GOLD, '#c4b5fd'][i], scale: 0.62, x: PYRAMID.x + x, z: 0.6, expression: 'happy' });
-      c.setTarget({ y: 2.7, rotY: 0, snap: true });
-      c.group.position.y = 2.7;
+    // Three students waiting on the top tier.
+    const top = levelTopY(2);
+    this.topStudents = [-0.9, 0, 0.9].map((x, i) => {
+      const c = new Character({ color: [TEAL, GOLD, '#c4b5fd'][i], scale: 0.62, x: PYRAMID.x + x, z: 1.2, expression: 'happy' });
+      c.setTarget({ y: top, rotY: 0, snap: true });
       this.scene.add(c.group);
       return c;
     });
 
-    this.tierLabelPos = [
-      new THREE.Vector3(PYRAMID.x + 0.6, 1.2, 6.4),
-      new THREE.Vector3(PYRAMID.x + 4.4, 2.1, 1.8),
-      new THREE.Vector3(PYRAMID.x, 4.6, 0),
-    ];
-    this.tierLabels = tiers.map((t) => t.label);
+    // Each tier's icon carries its own label, so no HTML tier tags are needed.
+    this.tierLabelPos = [];
+    this.tierLabels = [];
   }
 
   #arena() {
@@ -304,6 +255,7 @@ export class World {
     this.tiers.forEach((t) => { t.glow = 0.25; });
     this.tierLabelsOn = false;
     this.showArena(null);
+    this.topStudents.forEach((c) => c.setTarget({ visible: true }));
     this.rimTeal.position.set(-3, 3, -3);
     this.rimGold.position.set(3, 2.5, 2);
 
@@ -365,31 +317,39 @@ export class World {
       case 'university': {
         if (key === 'university' && step === 1) { this.#arenaView('p2'); break; }
         const tier = key === 'levels' ? 0 : 1;
-        this.tiers.forEach((t, i) => { t.glow = i === tier ? 1 : 0.18; });
-        this.tierLabelsOn = true;
-        if (tier === 0) this.setCamera(V(PYRAMID.x + 0.5, 4.4, 17.5), V(PYRAMID.x + 0.8, 1.6, 0), 0.2);
-        else this.setCamera(V(PYRAMID.x + 1.5, 7, 14.5), V(PYRAMID.x + 1.2, 2.2, 0), 0.2);
-        this.rimTeal.position.set(PYRAMID.x - 3, 4, 6);
-        this.rimGold.position.set(PYRAMID.x + 3, 4, 4);
+        this.tiers.forEach((t, i) => { t.glow = i === tier ? 1 : 0.25; });
+        // The camera climbs the pyramid: state -> university -> students.
+        if (tier === 0) this.setCamera(V(PYRAMID.x + 2.4, 4.6, 23), V(PYRAMID.x + 2.2, 1.4, 7), 0.2);
+        else this.setCamera(V(PYRAMID.x + 2.0, 8, 18.5), V(PYRAMID.x + 1.8, 2.2, 3.5), 0.2);
+        this.rimTeal.position.set(PYRAMID.x - 4, 4, 8);
+        this.rimGold.position.set(PYRAMID.x + 4, 4, 7);
         this.#stageIdle();
         break;
       }
       case 'students': {
-        this.setCamera(V(0, 9.2, 9.6), V(0, 0.6, -0.3), 0.2);
-        hero.setTarget({ x: 0, z: 0, y: 0, rotY: 0, color: GREY, expression: 'sad', visible: true, scale: 1, badge: null });
-        bullies.forEach((b, i) => b.setTarget({ x: -0.9 + i * 0.9, z: -1.2, y: 0, rotY: 0, color: BULLY, expression: 'smirk', visible: true, scale: 1.05, badge: null }));
-        const far = this.ring(crowd.length, 4.4, 0, 0, Math.PI * 0.3, Math.PI * 1.4);
-        const near = this.ring(crowd.length, 2.2, 0, 0, Math.PI * 0.3, Math.PI * 1.4);
+        // Bystanders become defenders on the top tier, standing on the
+        // university and the state below them.
+        const P = PYRAMID.x;
+        const top = levelTopY(2);
+        this.tiers.forEach((t, i) => { t.glow = i === 2 ? 1 : 0.5; });
+        this.setCamera(V(P + 1.8, 11.5, 20), V(P + 1.6, 1.5, 2.4), 0.2);
+        this.topStudents.forEach((c) => c.setTarget({ visible: false }));
+        hero.setTarget({ x: P, z: 0, y: top, rotY: 0, color: GREY, expression: 'sad', visible: true, scale: 1, badge: null });
+        bullies.forEach((b, i) => b.setTarget({ x: P - 0.85 + i * 0.85, z: -1.1, y: top, rotY: 0, color: BULLY, expression: 'smirk', visible: true, scale: 1.05, badge: null }));
+        const far = this.ring(crowd.length, 3.5, P, 0, Math.PI * 0.3, Math.PI * 1.4);
+        const near = this.ring(crowd.length, 1.9, P, 0, Math.PI * 0.3, Math.PI * 1.4);
         crowd.forEach((c, i) => {
-          c.setTarget({ ...far[i], y: 0, rotY: Math.atan2(far[i].x, far[i].z), color: GREY, expression: 'neutral', visible: true, scale: 1, badge: null, snap: false });
+          const fx = far[i].x - P;
+          c.setTarget({ ...far[i], y: top, rotY: Math.atan2(fx, far[i].z), color: GREY, expression: 'neutral', visible: true, scale: 1, badge: null });
           // One by one they turn round, step in and light up.
-          c.setTarget({ rotY: Math.atan2(-far[i].x, -far[i].z), expression: 'determined' }, 1.2 + i * 0.45);
+          c.setTarget({ rotY: Math.atan2(-fx, -far[i].z), expression: 'determined' }, 1.2 + i * 0.45);
           c.setTarget({ ...near[i], color: TEAL }, 1.5 + i * 0.45);
         });
         const after = 1.8 + crowd.length * 0.45;
-        bullies.forEach((b, i) => b.setTarget({ x: -5 + i * 0.6, z: -4.5, expression: 'worried', scale: 0.9, color: '#8a4a5a' }, after + i * 0.15));
+        bullies.forEach((b, i) => b.setTarget({ x: P - 1.2 + i * 1.2, z: -3.7, expression: 'worried', scale: 0.85, color: '#8a4a5a' }, after + i * 0.15));
         hero.setTarget({ expression: 'neutral', color: '#b39a4a' }, after + 0.4);
-        this.rimTeal.position.set(0, 3, 3);
+        this.rimTeal.position.set(P, top + 3, 3);
+        this.rimGold.position.set(P + 3, top + 2.5, 4);
         break;
       }
       case 'finale': {
@@ -521,7 +481,7 @@ export class World {
     this.pedestal.position.y += (this.pedestalY - this.pedestal.position.y) * ease(dt * 3);
     this.platform.position.y += (this.platformY - this.platform.position.y) * ease(dt * 3);
 
-    for (const t of this.tiers) t.ring.material.opacity += (t.glow - t.ring.material.opacity) * ease(dt * 3);
+    updateLevels(this.tiers, dt, time);
     this.stageRing.material.opacity = 0.35 + Math.sin(time * 1.5) * 0.1;
 
     for (const [i, ph] of this.phones.entries()) {

@@ -140,7 +140,15 @@ export class Character {
   // Queue a change. `delay` is in seconds; `drop` makes the figure fall from the sky.
   setTarget(t, delay = 0) {
     const apply = () => {
+      const far = !t.drop && (t.x !== undefined || t.z !== undefined)
+        && Math.hypot((t.x ?? this.target.x) - this.group.position.x, (t.z ?? this.target.z) - this.group.position.z) > 12;
       Object.assign(this.target, t);
+      if (far) {
+        // Jumping between distant scenes: pop in at the new spot instead of walking there.
+        this.group.position.set(this.target.x, this.target.y, this.target.z);
+        this.group.rotation.y = this.target.rotY;
+        this.scaleNow = 0.0001;
+      }
       if (t.color) this.colorTarget.set(t.color);
       if (t.expression) this.setExpression(t.expression);
       if (t.drop) {

@@ -27,6 +27,7 @@
     #shade { position: fixed; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(10,15,31,.92) 0%, rgba(10,15,31,.78) 32%, rgba(10,15,31,0) 52%); transition: opacity .6s ease; }
     #shade.light { opacity: .35; }
     #shade.dark { background: rgba(10,15,31,.86); }
+    #shade.top { background: linear-gradient(180deg, rgba(10,15,31,.9) 0%, rgba(10,15,31,.7) 22%, rgba(10,15,31,0) 42%); }
     #panel { position: fixed; left: 5vw; top: 0; bottom: 0; width: min(42vw, 760px); display: flex; flex-direction: column; justify-content: center; gap: 2.2vh; pointer-events: none; transition: opacity .35s ease, transform .45s cubic-bezier(.2,.8,.2,1); }
     #panel.out { opacity: 0; transform: translateY(18px); }
     .kicker { color: var(--teal); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; font-size: clamp(12px, 1.05vw, 18px); }
